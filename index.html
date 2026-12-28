@@ -6,135 +6,199 @@
 <title>Для Насти 💗</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body {
+  html, body {
     margin: 0;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at 50% 30%, #3b0a2a, #12030b 70%);
-    font-family: "Segoe UI", sans-serif;
+    height: 100%;
+    background: #0d0004;
     overflow: hidden;
+    font-family: "Segoe UI", sans-serif;
   }
-
-  /* Большое сердце с надписью в центре */
-  #heartWrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  #heart {
-    font-size: 40vw;              /* размер сердца — можно поменять, например на 300px */
-    line-height: 1;
-    filter: drop-shadow(0 0 40px rgba(255, 60, 120, .8));
-  }
-  #center {
-    position: absolute;
+  #stage {
+    position: fixed;
     inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding-top: 12%;             /* визуально по центру сердца */
-    font-size: 9vw;
-    font-weight: 700;
+  }
+  /* красное свечение позади сердца, как на видео */
+  #glow {
+    position: absolute;
+    width: 90vmin; height: 70vmin;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,30,70,.55), rgba(160,0,40,.25) 55%, transparent 75%);
+    filter: blur(10px);
+    animation: glowPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes glowPulse {
+    0%, 100% { transform: scale(1);    opacity: .9; }
+    15%      { transform: scale(1.08); opacity: 1;  }
+    35%      { transform: scale(1);    opacity: .85;}
+  }
+  canvas { position: relative; }
+
+  /* надпись в центре сердца */
+  #center {
+    position: absolute;
     color: #fff;
-    text-shadow: 0 0 14px #ff2d6f, 0 2px 6px rgba(0,0,0,.6);
+    font-weight: 700;
+    font-size: 7vmin;
+    text-align: center;
+    text-shadow: 0 0 18px #ff2d6f, 0 0 40px rgba(255,45,111,.8);
     opacity: 0;
     transition: opacity .8s ease;
-    text-align: center;
+    z-index: 2;
+    pointer-events: none;
   }
   #center.show { opacity: 1; }
-
-  /* Мигание сердца в финале */
-  #heart.blink { animation: blink .5s infinite; }
+  #center.blink { animation: blink .45s infinite; }
   @keyframes blink {
     0%, 100% { opacity: 1; }
-    50%      { opacity: .15; }
+    50%      { opacity: .1; }
   }
-
-  /* Фраза: слова загораются справа налево */
-  #phrase {
-    margin-top: 40px;
-    font-size: 24px;
-    font-weight: 600;
-    color: #fff;
-    display: flex;
-    flex-direction: row-reverse;  /* первый элемент справа */
-    justify-content: center;
-    gap: 12px;
-    flex-wrap: wrap-reverse;
-    padding: 0 20px;
-    min-height: 60px;
-  }
-  #phrase span {
-    opacity: 0;
-    text-shadow: 0 0 12px #ff5c8a;
-    transition: opacity .6s ease;
-  }
-  #phrase span.on { opacity: 1; }
 </style>
 </head>
 <body>
-  <div id="heartWrap">
-    <div id="heart">❤️</div>
-    <div id="center">моя любимая</div>
+  <div id="stage">
+    <div id="glow"></div>
+    <canvas id="cv"></canvas>
+    <div id="center"></div>
   </div>
-  <div id="phrase"></div>
 
 <script>
-  // Здесь меняешь имена, языки и финальную надпись.
-  // Каждая фраза — свой язык, слова показываются по очереди справа налево:
-  const phrases = [
-    ["Настя,", "я", "тебя", "люблю"],            // русский
-    ["Nastya,", "I", "love", "you"],             // английский
-    ["Nastya,", "je", "t'aime"],                 // французский
-    ["Nastya,", "ti", "amo"],                    // испанский и итальянский
-    ["Nastya,", "ich", "liebe", "dich"],         // немецкий
-    ["Nastya,", "kocham", "cię"],                // польский
-    ["Nastya,", "seni", "seviyorum"]             // турецкий
-  ];
+  // ===== что можно менять =====
+  const NAME      = "Настя";                       // имя в центре
+  const FINAL     = "моя любимая";                 // финальная надпись
+  const PHRASES   = ["я тебя люблю", "I love you", "Je t'aime",
+                     "Te amo", "Ich liebe dich", "Seni seviyorum"]; // по очереди в центре
+  const PARTICLE_TEXTS = ["I love you", "я тебя люблю", "люблю"]; // слова, из которых собрано сердце
+  const PARTICLES_COUNT = 260;                     // сколько надписей в сердце
+  // ============================
 
-  const FINAL_TEXT = "моя любимая";              // что загорается в сердце в конце
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const centerEl = document.getElementById("center");
+  let W, H, S; // S — масштаб сердца
 
-  const heart = document.getElementById("heart");
-  const center = document.getElementById("center");
-  const container = document.getElementById("phrase");
-  let p = 0;
+  function resize() {
+    W = cv.width  = innerWidth;
+    H = cv.height = innerHeight;
+    S = Math.min(W, H) / 42;
+  }
+  resize();
+  addEventListener("resize", resize);
 
-  function showPhrase() {
-    container.innerHTML = "";
-    center.classList.remove("show");
-    heart.classList.remove("blink");
-
-    const words = phrases[p];
-    words.forEach((w, i) => {
-      const span = document.createElement("span");
-      span.textContent = w;
-      container.appendChild(span);
-      // каждое слово загорается через 700 мс после предыдущего
-      setTimeout(() => span.classList.add("on"), 700 * (i + 1));
-    });
-
-    // когда фраза целиком загорелась:
-    setTimeout(() => {
-      const alreadyLast = (p === phrases.length - 1);
-      if (alreadyLast) {
-        // финал: сердце мигает и в центре появляется надпись
-        setTimeout(() => {
-          heart.classList.add("blink");
-          center.textContent = FINAL_TEXT;
-          center.classList.add("show");
-        }, 500);
-      } else {
-        p++;
-        setTimeout(showPhrase, 2000); // пауза перед следующим языком
-      }
-    }, 700 * words.length + 1200);
+  // форма сердца: классические параметрические кривые
+  function heartPoint(t) {
+    return {
+      x: 16 * Math.pow(Math.sin(t), 3),
+      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t)
+           - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+    };
   }
 
-  showPhrase();
+  // случайная точка внутри сердца (сгущаем к краям, как на видео)
+  function randomInside() {
+    let x, y;
+    do {
+      const t = Math.random() * Math.PI * 2;
+      const p = heartPoint(t);
+      const k = Math.pow(Math.random(), 0.35); // 0.35 — плотнее к контуру
+      x = p.x * k;
+      y = p.y * k;
+    } while (Math.hypot(x, y / 1.2) < 2.5); // вырезаем серединку под надпись
+    return { x, y };
+  }
+
+  const parts = [];
+  const colors = ["#ff2d55", "#ff5c8a", "#ff85a8", "#ffffff", "#ff1a44"];
+  for (let i = 0; i < PARTICLES_COUNT; i++) {
+    const pos = randomInside();
+    parts.push({
+      x: pos.x, y: pos.y,
+      text: PARTICLE_TEXTS[Math.floor(Math.random() * PARTICLE_TEXTS.length)],
+      size: 4 + Math.random() * 7,
+      rot: (Math.random() - 0.5) * 0.9,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      alpha: 0.55 + Math.random() * 0.45,
+      delay: Math.random() * 2.2,           // каждая надпись вспыхивает по очереди
+      tw: Math.random() * Math.PI * 2       // фаза мерцания
+    });
+  }
+
+  // «удары сердца»: быстрый двойной толчок и пауза
+  function beat(time) {
+    const t = (time % 1.6) / 1.6;
+    const p1 = Math.exp(-Math.pow((t - 0.12) / 0.06, 2));
+    const p2 = Math.exp(-Math.pow((t - 0.34) / 0.08, 2));
+    return 1 + 0.09 * p1 + 0.06 * p2;
+  }
+
+  // появление: сердце вырастает из маленькой точки, как в начале видео
+  function grow(time) {
+    const T = 3;                          // секунд на рост
+    const k = Math.min(1, time / T);
+    const eased = 1 - Math.pow(1 - k, 3); // плавное замедление
+    return 0.12 + 0.88 * eased;
+  }
+
+  const start = performance.now();
+  let phase = "growing";                  // growing -> names -> final
+  let phraseIdx = 0;
+
+  function showNextPhrase() {
+    if (phase === "final") return;
+    centerEl.textContent = NAME + ", " + PHRASES[phraseIdx];
+    centerEl.classList.add("show");
+    phraseIdx++;
+    if (phraseIdx < PHRASES.length) {
+      setTimeout(() => {
+        centerEl.classList.remove("show");
+        setTimeout(showNextPhrase, 900);
+      }, 2200);
+    } else {
+      // финал: надпись «моя любимая» и мигание
+      setTimeout(() => {
+        centerEl.classList.remove("show");
+        setTimeout(() => {
+          centerEl.textContent = FINAL;
+          centerEl.classList.add("show", "blink");
+          phase = "final";
+        }, 800);
+      }, 2200);
+    }
+  }
+  setTimeout(showNextPhrase, 3200); // когда сердце доросло — начинаются фразы
+
+  function draw(now) {
+    const time = (now - start) / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    const scale = grow(time) * beat(time);
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + S * 2);
+    ctx.scale(S * scale, S * scale);
+
+    for (const p of parts) {
+      // вспышка при появлении + лёгкое мерцание
+      const born = Math.max(0, Math.min(1, (time - 0.8 - p.delay) / 0.5));
+      if (born === 0) continue;
+      const tw = 0.75 + 0.25 * Math.sin(time * 2 + p.tw);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = born * p.alpha * tw;
+      ctx.font = p.size + "px 'Segoe UI', sans-serif";
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = "#ff2d55";
+      ctx.shadowBlur = 6;
+      ctx.fillText(p.text, -ctx.measureText(p.text).width / 2, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
 </script>
 </body>
 </html>
