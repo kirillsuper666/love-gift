@@ -36,7 +36,7 @@
   }
   canvas { position: relative; }
 
-  /* надпись в центре сердца: на 42% высоты экрана — визуальный центр сердца */
+  /* надпись в центре сердца: чуть ниже визуального центра */
   #center {
     position: absolute;
     left: 0;
@@ -55,11 +55,6 @@
     pointer-events: none;
   }
   #center.show { opacity: 1; }
-  #center.blink { animation: blink .45s infinite; }
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50%      { opacity: .1; }
-  }
 </style>
 </head>
 <body>
@@ -79,7 +74,7 @@
                    "Anh yêu em", "Σ' αγαπώ", "Ik hou van jou",
                    "Aku cinta kamu", "люблю", "Мен сені жақсы көремін"];
   const OUTLINE_COUNT = 200;  // надписей по краю сердца
-  const INSIDE_COUNT  = 220;  // надписей внутри сердца
+  const INSIDE_COUNT  = 280;  // надписей внутри сердца
   const GROW_TIME     = 3;    // секунд на рост сердца
   // ============================
 
@@ -97,26 +92,26 @@
     cv.style.width  = W + "px";
     cv.style.height = H + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    heartW = Math.min(W, H) * 0.9;
+    heartW = Math.min(W, H) * 0.85;
     heartH = heartW * 0.9;
     cx = W / 2;
-    cy = H * 0.47; // чуть выше середины экрана — так сердце смотрится по центру
+    cy = H * 0.47;
   }
   resize();
   addEventListener("resize", resize);
 
-  // классическая параметрическая кривая сердца — та самая «правильная» форма
+  // острая классическая кривая сердца
   function heartPoint(t) {
     return {
-      x: 16 * Math.pow(Math.sin(t), 3),
-      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t)
+      x: 20 * Math.pow(Math.sin(t), 3),
+      y: -(14 * Math.cos(t) - 5 * Math.cos(2 * t)
            - 2 * Math.cos(3 * t) - Math.cos(4 * t))
     };
   }
 
-  // рисует ЗАЛИВКОЙ силуэт сердца в квадрате x,y,size по формуле выше
+  // рисует ЗАЛИВКОЙ силуэт сердца в квадрате x,y,size
   function fillHeart(g, x, y, size) {
-    const k = size / 36;   // формула даёт координаты примерно от -17 до 17
+    const k = size / 42;
     g.beginPath();
     for (let i = 0; i <= 240; i++) {
       const p = heartPoint((i / 240) * Math.PI * 2);
@@ -129,7 +124,7 @@
   }
 
   // сканируем нарисованное сердце и берём точки ИЗ НЕГО —
-  // форма гарантированно сердечная
+  // форма гарантированно сердечная, центр заполняется целиком
   function buildSamples() {
     const s = 260;
     const off = document.createElement("canvas");
@@ -137,12 +132,6 @@
     const o = off.getContext("2d");
     o.fillStyle = "#fff";
     fillHeart(o, 0, 0, s);
-
-        // вырезаем сердцевину круглой областью — бока заполняются целиком
-    o.globalCompositeOperation = "destination-out";
-    o.beginPath();
-    o.arc(s * 0.5, s * 0.52, s * 0.23, 0, Math.PI * 2);
-    o.fill();
 
     const full = [], edge = [];
     const data = off.getContext("2d").getImageData(0, 0, s, s).data;
@@ -233,11 +222,11 @@
     }
     ctx.globalAlpha = 1;
 
-    // когда сердце доросло — в центре навсегда появляется «моя любимая»
+    // когда сердце доросло — «моя любимая» просто загорается и горит
     if (!centerShown && time >= GROW_TIME) {
       centerShown = true;
       centerEl.textContent = FINAL;
-      centerEl.classList.add("show", "blink");
+      centerEl.classList.add("show");
     }
 
     requestAnimationFrame(draw);
