@@ -36,7 +36,7 @@
   }
   canvas { position: relative; }
 
-  /* надпись в центре сердца: чуть ниже визуального центра */
+  /* надпись в центре сердца */
   #center {
     position: absolute;
     left: 0;
@@ -100,25 +100,26 @@
   resize();
   addEventListener("resize", resize);
 
-  // мягкая округлая классическая кривая сердца
-  function heartPoint(t) {
-    return {
-      x: 16 * Math.pow(Math.sin(t), 3),
-      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t)
-           - 2 * Math.cos(3 * t) - Math.cos(4 * t))
-    };
-  }
-
-  // рисует ЗАЛИВКОЙ силуэт сердца в квадрате x,y,size
+  // КЛАССИЧЕСКОЕ СЕРДЦЕ: две круглые дольки + вогнутые бока к острию.
+  // Так рисуют сердечки на открытках — верх всегда получается сердечным
   function fillHeart(g, x, y, size) {
-    const k = size / 36;
+    const w = size, h = size;
+    const r  = w * 0.24;          // радиус долек
+    const cy = y + h * 0.30;      // центр долек по высоте
+
+    // левая и правая дольки — идеальные круги
     g.beginPath();
-    for (let i = 0; i <= 240; i++) {
-      const p = heartPoint((i / 240) * Math.PI * 2);
-      const px = x + size / 2 + p.x * k;
-      const py = y + size / 2 + p.y * k;
-      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-    }
+    g.arc(x + w * 0.30, cy, r, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.arc(x + w * 0.70, cy, r, 0, Math.PI * 2);
+    g.fill();
+
+    // нижняя часть: вогнутые бока, сходящиеся к острию
+    g.beginPath();
+    g.moveTo(x + w * 0.075, y + h * 0.36);
+    g.quadraticCurveTo(x + w * 0.16, y + h * 0.74, x + w * 0.50, y + h * 0.95);
+    g.quadraticCurveTo(x + w * 0.84, y + h * 0.74, x + w * 0.925, y + h * 0.36);
     g.closePath();
     g.fill();
   }
