@@ -20,7 +20,6 @@
     align-items: center;
     justify-content: center;
   }
-  /* красное свечение позади сердца */
   #glow {
     position: absolute;
     width: 95vmin; height: 75vmin;
@@ -36,7 +35,6 @@
   }
   canvas { position: relative; }
 
-  /* надпись в центре сердца */
   #center {
     position: absolute;
     left: 0;
@@ -55,6 +53,38 @@
     pointer-events: none;
   }
   #center.show { opacity: 1; }
+
+  /* стартовый экран: кнопка запуска подарка */
+  #start {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #0d0004;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+  }
+  #start .title {
+    color: #fff;
+    font-size: 6.5vmin;
+    font-weight: 700;
+    text-align: center;
+    text-shadow: 0 0 18px #ff2d6f, 0 0 40px rgba(255,45,111,.8);
+    padding: 0 20px;
+  }
+  #startBtn {
+    background: linear-gradient(135deg, #ff2d55, #ff5c8a);
+    color: #fff;
+    border: none;
+    font-size: 5vmin;
+    font-weight: 700;
+    padding: 16px 34px;
+    border-radius: 40px;
+    box-shadow: 0 0 25px rgba(255,45,85,.6);
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -63,6 +93,13 @@
     <canvas id="cv"></canvas>
     <div id="center"></div>
   </div>
+
+  <div id="start">
+    <div class="title">Я приготовил для тебя кое-что 💗</div>
+    <button id="startBtn">Открыть подарок</button>
+  </div>
+
+  <audio id="music" src="music.mp3" loop></audio>
 
 <script>
   // ===== что можно менять =====
@@ -100,30 +137,24 @@
   resize();
   addEventListener("resize", resize);
 
-  // КЛАССИЧЕСКОЕ СЕРДЦЕ КАК НА ОТКРЫТКАХ И В ВИДЕО:
-  // две крупные круглые дольки, глубокая ложбинка,
-  // пышные бока и плавное схождение к острию
+  // КЛАССИЧЕСКОЕ СЕРДЦЕ: крупные круглые дольки,
+  // глубокая ложбинка, пышные бока к острию
   function fillHeart(g, x, y, size) {
     const w = size, h = size;
     g.beginPath();
-    // старт в ложбинке между дольками
     g.moveTo(x + w * 0.5,  y + h * 0.32);
-    // левая долька: подъём к её макушке и округлая макушка
     g.bezierCurveTo(x + w * 0.5,  y + h * 0.22,
                     x + w * 0.42, y + h * 0.10,
                     x + w * 0.28, y + h * 0.10);
     g.bezierCurveTo(x + w * 0.13, y + h * 0.10,
                     x + w * 0.06, y + h * 0.20,
                     x + w * 0.06, y + h * 0.32);
-    // левый бок: плавно внутрь, к острию
     g.bezierCurveTo(x + w * 0.06, y + h * 0.55,
                     x + w * 0.30, y + h * 0.72,
                     x + w * 0.50, y + h * 0.90);
-    // правый бок: от острия наружу, вверх
     g.bezierCurveTo(x + w * 0.70, y + h * 0.72,
                     x + w * 0.94, y + h * 0.55,
                     x + w * 0.94, y + h * 0.32);
-    // правая долька: округлая макушка и спуск в ложбинку
     g.bezierCurveTo(x + w * 0.94, y + h * 0.20,
                     x + w * 0.87, y + h * 0.10,
                     x + w * 0.72, y + h * 0.10);
@@ -134,8 +165,7 @@
     g.fill();
   }
 
-  // сканируем нарисованное сердце и берём точки ИЗ НЕГО —
-  // форма гарантированно сердечная, центр заполняется целиком
+  // сканируем нарисованное сердце и берём точки ИЗ НЕГО
   function buildSamples() {
     const s = 260;
     const off = document.createElement("canvas");
@@ -152,7 +182,6 @@
         if (a > 100) {
           const p = { nx: px / s, ny: py / s };
           full.push(p);
-          // край = рядом есть пустая точка
           const l = px > 0     ? data[(py * s + px - 1) * 4 + 3] : 0;
           const r = px < s - 1 ? data[(py * s + px + 1) * 4 + 3] : 0;
           const u = py > 0     ? data[((py - 1) * s + px) * 4 + 3] : 0;
@@ -165,7 +194,7 @@
   }
 
   const samples = buildSamples();
-  const colors  = ["#ff2d55", "#ff5c8a", "#ff85a8", "#ffffff", "#ff1a44"];
+  const colors  = ["#ff2d55", "##ff5c8a", "#ff85a8", "#ffffff", "#ff1a44"];
   const parts   = [];
 
   function makeParticle(sample, big) {
@@ -191,7 +220,6 @@
   for (let i = 0; i < OUTLINE_COUNT; i++) makeParticle(pick(samples.edge), true);
   for (let i = 0; i < INSIDE_COUNT;  i++) makeParticle(pick(samples.full), false);
 
-  // «удары сердца»: быстрый двойной толчок и пауза
   function beat(time) {
     const t  = (time % 1.6) / 1.6;
     const p1 = Math.exp(-Math.pow((t - 0.12) / 0.06, 2));
@@ -199,17 +227,29 @@
     return 1 + 0.09 * p1 + 0.06 * p2;
   }
 
-  // плавный рост из точки
   function grow(time) {
     const k = Math.min(1, time / GROW_TIME);
     const eased = 1 - Math.pow(1 - k, 3);
     return 0.12 + 0.88 * eased;
   }
 
-  const start = performance.now();
+  // старт анимации и музыки — по нажатию кнопки
+  const startOverlay = document.getElementById("start");
+  const startBtn     = document.getElementById("startBtn");
+  const audio        = document.getElementById("music");
+  let start = null;
   let centerShown = false;
 
+  startBtn.addEventListener("click", () => {
+    start = performance.now();
+    startOverlay.style.display = "none";
+    audio.play().catch(() => {});  // если песня не загрузится — сердце всё равно покажется
+  });
+
   function draw(now) {
+    requestAnimationFrame(draw);
+    if (start === null) return;   // ждём нажатия кнопки
+
     const time = (now - start) / 1000;
     ctx.clearRect(0, 0, W, H);
 
@@ -233,14 +273,11 @@
     }
     ctx.globalAlpha = 1;
 
-    // когда сердце доросло — «моя любимая» просто загорается и горит
     if (!centerShown && time >= GROW_TIME) {
       centerShown = true;
       centerEl.textContent = FINAL;
       centerEl.classList.add("show");
     }
-
-    requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 </script>
