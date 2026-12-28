@@ -36,16 +36,18 @@
   }
   canvas { position: relative; }
 
-  /* надпись в центре сердца */
+  /* надпись в центре сердца: на 42% высоты экрана — визуальный центр сердца */
   #center {
     position: absolute;
+    left: 0;
+    right: 0;
+    top: 42%;
+    transform: translateY(-50%);
     color: #fff;
     font-weight: 700;
     font-size: 6vmin;
-    max-width: 40vmin;
     text-align: center;
     padding: 10px 16px;
-    background: radial-gradient(closest-side, rgba(13,0,4,.85), rgba(13,0,4,.35) 70%, transparent);
     text-shadow: 0 0 18px #ff2d6f, 0 0 40px rgba(255,45,111,.8);
     opacity: 0;
     transition: opacity .8s ease;
@@ -69,15 +71,15 @@
 
 <script>
   // ===== что можно менять =====
-    const FINAL   = "моя любимая";  // надпись в центре сердца
+  const FINAL   = "моя любимая";  // надпись в центре сердца
   const PHRASES = ["I love you", "я тебя люблю", "Je t'aime",
                    "Te amo", "Ich liebe dich", "Ti amo",
                    "Seni seviyorum", "Saranghae", "Aishiteru",
                    "Jag älskar dig", "Eu te amo", "Kocham cię",
                    "Anh yêu em", "Σ' αγαπώ", "Ik hou van jou",
                    "Aku cinta kamu", "люблю", "Мен сені жақсы көремін"];
-  const OUTLINE_COUNT = 160;  // надписей по краю сердца
-  const INSIDE_COUNT  = 110;  // надписей внутри сердца
+  const OUTLINE_COUNT = 200;  // надписей по краю сердца
+  const INSIDE_COUNT  = 160;  // надписей внутри сердца
   const GROW_TIME     = 3;    // секунд на рост сердца
   // ============================
 
@@ -95,54 +97,66 @@
     cv.style.width  = W + "px";
     cv.style.height = H + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    heartW = Math.min(W, H) * 0.88;
-    heartH = heartW * 0.92;
+    heartW = Math.min(W, H) * 0.9;
+    heartH = heartW * 0.9;
     cx = W / 2;
-    cy = H * 0.48;
+    cy = H * 0.47; // чуть выше середины экрана — так сердце смотрится по центру
   }
   resize();
   addEventListener("resize", resize);
 
-  // рисует контур сердца в прямоугольнике x,y,w,h
-  function traceHeart(g, x, y, w, h) {
+  // классическая параметрическая кривая сердца — та самая «правильная» форма
+  function heartPoint(t) {
+    return {
+      x: 16 * Math.pow(Math.sin(t), 3),
+      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t)
+           - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+    };
+  }
+
+  // рисует ЗАЛИВКОЙ силуэт сердца в квадрате x,y,size по формуле выше
+  function fillHeart(g, x, y, size) {
+    const k = size / 36;   // формула даёт координаты примерно от -17 до 17
     g.beginPath();
-    g.moveTo(x + w * 0.5,  y + h * 0.9);
-    g.bezierCurveTo(x + w * 0.18, y + h * 0.62, x,          y + h * 0.42, x,          y + h * 0.26);
-    g.bezierCurveTo(x,            y + h * 0.07, x + w * 0.16, y,          x + w * 0.3,  y);
-    g.bezierCurveTo(x + w * 0.41, y,          x + w * 0.47, y + h * 0.09, x + w * 0.5,  y + h * 0.16);
-    g.bezierCurveTo(x + w * 0.53, y + h * 0.09, x + w * 0.59, y,          x + w * 0.7,  y);
-    g.bezierCurveTo(x + w * 0.84, y,          x + w,        y + h * 0.07, x + w,        y + h * 0.26);
-    g.bezierCurveTo(x + w,        y + h * 0.42, x + w * 0.82, y + h * 0.62, x + w * 0.5,  y + h * 0.9);
+    for (let i = 0; i <= 240; i++) {
+      const p = heartPoint((i / 240) * Math.PI * 2);
+      const px = x + size / 2 + p.x * k;
+      const py = y + size / 2 + p.y * k;
+      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
     g.closePath();
+    g.fill();
   }
 
   // сканируем нарисованное сердце и берём точки ИЗ НЕГО —
-  // силуэт гарантированно правильный
+  // форма гарантированно сердечная
   function buildSamples() {
-    const s = 220;
+    const s = 260;
     const off = document.createElement("canvas");
     off.width = s; off.height = s;
     const o = off.getContext("2d");
-    traceHeart(o, 0, 0, s, s);
     o.fillStyle = "#fff";
-    o.fill();
+    fillHeart(o, 0, 0, s);
 
-    // вырезаем сердцевину — в ней останется место для «очкастой химички»
-    const ring = off.getContext("2d");
-    ring.globalCompositeOperation = "destination-out";
-    const k = 0.62;
-    traceHeart(ring, s * (1 - k) / 2, s * (1 - k) / 2, s * k, s * k);
-    ring.fill();
+    // вырезаем сердцевину — в ней останется место для «моя любимая»
+    o.globalCompositeOperation = "destination-out";
+    const k = 0.58;
+    fillHeart(o, s * (1 - k) / 2, s * (1 - k) / 2, s * k);
 
     const full = [], edge = [];
     const data = off.getContext("2d").getImageData(0, 0, s, s).data;
-    for (let py = 0; py < s; py += 2) {
-      for (let px = 0; px < s; px += 2) {
+    for (let py = 0; py < s; py++) {
+      for (let px = 0; px < s; px++) {
         const a = data[(py * s + px) * 4 + 3];
         if (a > 100) {
           const p = { nx: px / s, ny: py / s };
           full.push(p);
-          edge.push(p);
+          // край = рядом есть пустая точка
+          const l = px > 0     ? data[(py * s + px - 1) * 4 + 3] : 0;
+          const r = px < s - 1 ? data[(py * s + px + 1) * 4 + 3] : 0;
+          const u = py > 0     ? data[((py - 1) * s + px) * 4 + 3] : 0;
+          const d = py < s - 1 ? data[((py + 1) * s + px) * 4 + 3] : 0;
+          if (l < 100 || r < 100 || u < 100 || d < 100) edge.push(p);
         }
       }
     }
@@ -218,7 +232,7 @@
     }
     ctx.globalAlpha = 1;
 
-    // когда сердце доросло — в центре навсегда появляется «очкастая химичка»
+    // когда сердце доросло — в центре навсегда появляется «моя любимая»
     if (!centerShown && time >= GROW_TIME) {
       centerShown = true;
       centerEl.textContent = FINAL;
