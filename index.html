@@ -41,10 +41,10 @@
     position: absolute;
     color: #fff;
     font-weight: 700;
-    font-size: 8vmin;
+    font-size: 7vmin;
     text-align: center;
-    padding: 12px 18px;
-    background: radial-gradient(closest-side, rgba(13,0,4,.85), rgba(13,0,4,.4) 70%, transparent);
+    padding: 10px 16px;
+    background: radial-gradient(closest-side, rgba(13,0,4,.85), rgba(13,0,4,.35) 70%, transparent);
     text-shadow: 0 0 18px #ff2d6f, 0 0 40px rgba(255,45,111,.8);
     opacity: 0;
     transition: opacity .8s ease;
@@ -68,29 +68,16 @@
 
 <script>
   // ===== что можно менять =====
-  const NAME    = "Настя";
-  const FINAL   = "очкастая химичка";              // финальная мигающая надпись
-  const PHRASES = ["я тебя люблю", "I love you", "Je t'aime",          // французский
-                   "Te amo",           // испанский
-                   "Ich liebe dich",   // немецкий
-                   "Seni seviyorum",   // турецкий
-                   "Ti amo",           // итальянский
-                   "Aishiteru",        // японский
-                   "Saranghae",        // корейский
-                   "Jag älskar dig",   // шведский
-                   "Eu te amo",        // португальский
-                   "Kocham cię",       // польский
-                   "Anh yêu em",       // вьетнамский
-                   "Σ' αγαπώ",         // греческий
-                   "Ik hou van jou",   // нидерландский
-                   "Aku cinta kamu"];  // индонезийский
-  const PARTICLE_TEXTS = ["I love you", "я тебя люблю", "люблю",
-                   "Je t'aime", "Te amo", "Ich liebe dich",
-                   "Ti amo", "Seni seviyorum", "Saranghae",
-                   "Kocham cię", "Eu te amo", "Σ' αγαπώ"];
-  const OUTLINE_COUNT  = 170;  // надписей по краю сердца (было 140)
-  const INSIDE_COUNT   = 90;   // надписей внутри (было 70)
-  const GROW_TIME      = 3;    // секунд на рост сердца
+  const FINAL   = "очкастая химичка";  // надпись в центре сердца
+  const PHRASES = ["I love you", "я тебя люблю", "Je t'aime",
+                   "Te amo", "Ich liebe dich", "Ti amo",
+                   "Seni seviyorum", "Saranghae", "Aishiteru",
+                   "Jag älskar dig", "Eu te amo", "Kocham cię",
+                   "Anh yêu em", "Σ' αγαπώ", "Ik hou van jou",
+                   "Aku cinta kamu", "люблю", "Мен сені жақсы көремін"];
+  const OUTLINE_COUNT = 160;  // надписей по краю сердца
+  const INSIDE_COUNT  = 110;  // надписей внутри сердца
+  const GROW_TIME     = 3;    // секунд на рост сердца
   // ============================
 
   const cv  = document.getElementById("cv");
@@ -128,10 +115,10 @@
     g.closePath();
   }
 
-  // ГЛАВНОЕ: сканируем нарисованное сердце и берём точки ИЗ НЕГО,
-  // поэтому силуэт гарантированно правильный
+  // сканируем нарисованное сердце и берём точки ИЗ НЕГО —
+  // силуэт гарантированно правильный
   function buildSamples() {
-    const s = 220; // размер картинки-макета для сканирования
+    const s = 220;
     const off = document.createElement("canvas");
     off.width = s; off.height = s;
     const o = off.getContext("2d");
@@ -139,10 +126,10 @@
     o.fillStyle = "#fff";
     o.fill();
 
-    // вырезаем сердцевину (уменьшенное сердце) — остаётся яркое кольцо-край
+    // вырезаем сердцевину — в ней останется место для «очкастой химички»
     const ring = off.getContext("2d");
     ring.globalCompositeOperation = "destination-out";
-    const k = 0.66;
+    const k = 0.62;
     traceHeart(ring, s * (1 - k) / 2, s * (1 - k) / 2, s * k, s * k);
     ring.fill();
 
@@ -166,16 +153,16 @@
   const parts   = [];
 
   function makeParticle(sample, big) {
-    const text = PARTICLE_TEXTS[Math.floor(Math.random() * PARTICLE_TEXTS.length)];
+    const text = PHRASES[Math.floor(Math.random() * PHRASES.length)];
     const size = big ? 6 + Math.random() * 3 : 5 + Math.random() * 3;
     ctx.font = size + "px 'Segoe UI', sans-serif";
     parts.push({
       nx: sample.nx, ny: sample.ny,
       text,
-      w: ctx.measureText(text).width,  // ширина меряется ОДИН раз
+      w: ctx.measureText(text).width,
       size,
       color: colors[Math.floor(Math.random() * colors.length)],
-      alpha: 0.6 + Math.random() * 0.4,
+      alpha: 0.65 + Math.random() * 0.35,
       delay: Math.random() * 2.4,
       tw: Math.random() * Math.PI * 2
     });
@@ -204,31 +191,7 @@
   }
 
   const start = performance.now();
-  let phase = "growing";
-  let phraseIdx = 0;
-
-  function showNextPhrase() {
-    if (phase === "final") return;
-    centerEl.textContent = NAME + ", " + PHRASES[phraseIdx];
-    centerEl.classList.add("show");
-    phraseIdx++;
-    if (phraseIdx < PHRASES.length) {
-      setTimeout(() => {
-        centerEl.classList.remove("show");
-        setTimeout(showNextPhrase, 900);
-      }, 2200);
-    } else {
-      setTimeout(() => {
-        centerEl.classList.remove("show");
-        setTimeout(() => {
-          centerEl.textContent = FINAL;
-          centerEl.classList.add("show", "blink");
-          phase = "final";
-        }, 800);
-      }, 2200);
-    }
-  }
-  setTimeout(showNextPhrase, GROW_TIME * 1000 + 200);
+  let centerShown = false;
 
   function draw(now) {
     const time = (now - start) / 1000;
@@ -253,6 +216,13 @@
       ctx.fillText(p.text, px - p.w / 2, py);
     }
     ctx.globalAlpha = 1;
+
+    // когда сердце доросло — в центре навсегда появляется «очкастая химичка»
+    if (!centerShown && time >= GROW_TIME) {
+      centerShown = true;
+      centerEl.textContent = FINAL;
+      centerEl.classList.add("show", "blink");
+    }
 
     requestAnimationFrame(draw);
   }
