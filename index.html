@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Для Насти 💗</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 30%, #3b0a2a, #12030b 70%);
+    font-family: "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+
+  /* Большое сердце с надписью в центре */
+  #heartWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #heart {
+    font-size: 40vw;              /* размер сердца — можно поменять, например на 300px */
+    line-height: 1;
+    filter: drop-shadow(0 0 40px rgba(255, 60, 120, .8));
+  }
+  #center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 12%;             /* визуально по центру сердца */
+    font-size: 9vw;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 14px #ff2d6f, 0 2px 6px rgba(0,0,0,.6);
+    opacity: 0;
+    transition: opacity .8s ease;
+    text-align: center;
+  }
+  #center.show { opacity: 1; }
+
+  /* Мигание сердца в финале */
+  #heart.blink { animation: blink .5s infinite; }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: .15; }
+  }
+
+  /* Фраза: слова загораются справа налево */
+  #phrase {
+    margin-top: 40px;
+    font-size: 24px;
+    font-weight: 600;
+    color: #fff;
+    display: flex;
+    flex-direction: row-reverse;  /* первый элемент справа */
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap-reverse;
+    padding: 0 20px;
+    min-height: 60px;
+  }
+  #phrase span {
+    opacity: 0;
+    text-shadow: 0 0 12px #ff5c8a;
+    transition: opacity .6s ease;
+  }
+  #phrase span.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div id="heartWrap">
+    <div id="heart">❤️</div>
+    <div id="center">моя любимая</div>
+  </div>
+  <div id="phrase"></div>
+
+<script>
+  // Здесь меняешь имена, языки и финальную надпись.
+  // Каждая фраза — свой язык, слова показываются по очереди справа налево:
+  const phrases = [
+    ["Настя,", "я", "тебя", "люблю"],            // русский
+    ["Nastya,", "I", "love", "you"],             // английский
+    ["Nastya,", "je", "t'aime"],                 // французский
+    ["Nastya,", "ti", "amo"],                    // испанский и итальянский
+    ["Nastya,", "ich", "liebe", "dich"],         // немецкий
+    ["Nastya,", "kocham", "cię"],                // польский
+    ["Nastya,", "seni", "seviyorum"]             // турецкий
+  ];
+
+  const FINAL_TEXT = "моя любимая";              // что загорается в сердце в конце
+
+  const heart = document.getElementById("heart");
+  const center = document.getElementById("center");
+  const container = document.getElementById("phrase");
+  let p = 0;
+
+  function showPhrase() {
+    container.innerHTML = "";
+    center.classList.remove("show");
+    heart.classList.remove("blink");
+
+    const words = phrases[p];
+    words.forEach((w, i) => {
+      const span = document.createElement("span");
+      span.textContent = w;
+      container.appendChild(span);
+      // каждое слово загорается через 700 мс после предыдущего
+      setTimeout(() => span.classList.add("on"), 700 * (i + 1));
+    });
+
+    // когда фраза целиком загорелась:
+    setTimeout(() => {
+      const alreadyLast = (p === phrases.length - 1);
+      if (alreadyLast) {
+        // финал: сердце мигает и в центре появляется надпись
+        setTimeout(() => {
+          heart.classList.add("blink");
+          center.textContent = FINAL_TEXT;
+          center.classList.add("show");
+        }, 500);
+      } else {
+        p++;
+        setTimeout(showPhrase, 2000); // пауза перед следующим языком
+      }
+    }, 700 * words.length + 1200);
+  }
+
+  showPhrase();
+</script>
+</body>
+</html>
