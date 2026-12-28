@@ -41,7 +41,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 42%;
+    top: 46%;
     transform: translateY(-50%);
     color: #fff;
     font-weight: 700;
@@ -79,7 +79,7 @@
                    "Anh yêu em", "Σ' αγαπώ", "Ik hou van jou",
                    "Aku cinta kamu", "люблю", "Мен сені жақсы көремін"];
   const OUTLINE_COUNT = 200;  // надписей по краю сердца
-  const INSIDE_COUNT  = 160;  // надписей внутри сердца
+  const INSIDE_COUNT  = 220;  // надписей внутри сердца
   const GROW_TIME     = 3;    // секунд на рост сердца
   // ============================
 
@@ -138,10 +138,11 @@
     o.fillStyle = "#fff";
     fillHeart(o, 0, 0, s);
 
-    // вырезаем сердцевину — в ней останется место для «моя любимая»
+        // вырезаем сердцевину круглой областью — бока заполняются целиком
     o.globalCompositeOperation = "destination-out";
-    const k = 0.58;
-    fillHeart(o, s * (1 - k) / 2, s * (1 - k) / 2, s * k);
+    o.beginPath();
+    o.arc(s * 0.5, s * 0.52, s * 0.23, 0, Math.PI * 2);
+    o.fill();
 
     const full = [], edge = [];
     const data = off.getContext("2d").getImageData(0, 0, s, s).data;
