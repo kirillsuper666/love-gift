@@ -20,18 +20,18 @@
     align-items: center;
     justify-content: center;
   }
-  /* красное свечение позади сердца, как на видео */
+  /* красное свечение позади сердца */
   #glow {
     position: absolute;
-    width: 90vmin; height: 70vmin;
+    width: 95vmin; height: 75vmin;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(255,30,70,.55), rgba(160,0,40,.25) 55%, transparent 75%);
-    filter: blur(10px);
+    background: radial-gradient(closest-side, rgba(255,30,70,.5), rgba(160,0,40,.22) 55%, transparent 75%);
+    filter: blur(8px);
     animation: glowPulse 1.6s ease-in-out infinite;
   }
   @keyframes glowPulse {
     0%, 100% { transform: scale(1);    opacity: .9; }
-    15%      { transform: scale(1.08); opacity: 1;  }
+    15%      { transform: scale(1.07); opacity: 1;  }
     35%      { transform: scale(1);    opacity: .85;}
   }
   canvas { position: relative; }
@@ -41,7 +41,7 @@
     position: absolute;
     color: #fff;
     font-weight: 700;
-    font-size: 7vmin;
+    font-size: 8vmin;
     text-align: center;
     text-shadow: 0 0 18px #ff2d6f, 0 0 40px rgba(255,45,111,.8);
     opacity: 0;
@@ -66,28 +66,36 @@
 
 <script>
   // ===== что можно менять =====
-  const NAME      = "Настя";                       // имя в центре
-  const FINAL     = "моя любимая";                 // финальная надпись
-  const PHRASES   = ["я тебя люблю", "I love you", "Je t'aime",
-                     "Te amo", "Ich liebe dich", "Seni seviyorum"]; // по очереди в центре
-  const PARTICLE_TEXTS = ["I love you", "я тебя люблю", "люблю"]; // слова, из которых собрано сердце
-  const PARTICLES_COUNT = 260;                     // сколько надписей в сердце
+  const NAME    = "Настя";
+  const FINAL   = "моя любимая";
+  const PHRASES = ["я тебя люблю", "I love you", "Je t'aime",
+                   "Te amo", "Ich liebe dich", "Seni seviyorum"];
+  const PARTICLE_TEXTS = ["I love you", "я тебя люблю", "люблю"];
+  const OUTLINE_COUNT  = 110;  // надписей по контуру
+  const INSIDE_COUNT   = 60;   // надписей внутри
+  const GROW_TIME      = 3;    // секунд на рост сердца
   // ============================
 
   const cv = document.getElementById("cv");
   const ctx = cv.getContext("2d");
   const centerEl = document.getElementById("center");
-  let W, H, S; // S — масштаб сердца
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let W, H, S;
 
   function resize() {
-    W = cv.width  = innerWidth;
-    H = cv.height = innerHeight;
-    S = Math.min(W, H) / 42;
+    W = innerWidth;
+    H = innerHeight;
+    cv.width  = W * dpr;
+    cv.height = H * dpr;
+    cv.style.width  = W + "px";
+    cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    S = Math.min(W, H) / 38; // размер сердца
   }
   resize();
   addEventListener("resize", resize);
 
-  // форма сердца: классические параметрические кривые
+  // контур сердца: классические параметрические кривые
   function heartPoint(t) {
     return {
       x: 16 * Math.pow(Math.sin(t), 3),
@@ -96,33 +104,45 @@
     };
   }
 
-  // случайная точка внутри сердца (сгущаем к краям, как на видео)
-  function randomInside() {
+  const colors = ["#ff2d55", "#ff5c8a", "#ff85a8", "#ffffff", "#ff1a44"];
+  const parts = [];
+
+  function makeParticle(x, y, outline) {
+    const text = PARTICLE_TEXTS[Math.floor(Math.random() * PARTICLE_TEXTS.length)];
+    const size = outline ? 5 + Math.random() * 4 : 4 + Math.random() * 5;
+    ctx.font = size + "px 'Segoe UI', sans-serif";
+    parts.push({
+      x, y,
+      text,
+      w: ctx.measureText(text).width,   // ширина считается ОДИН раз, не в кадре
+      size,
+      rot: (Math.random() - 0.5) * 0.5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      alpha: 0.6 + Math.random() * 0.4,
+      delay: Math.random() * 2.4,
+      tw: Math.random() * Math.PI * 2
+    });
+  }
+
+  // надписи ПЛОТНО по контуру — силуэт сердца читается сразу
+  for (let i = 0; i < OUTLINE_COUNT; i++) {
+    const t = Math.random() * Math.PI * 2;
+    const p = heartPoint(t);
+    const jit = 0.85 + Math.random() * 0.3; // лёгкий разброс вокруг линии
+    makeParticle(p.x * jit, p.y * jit, true);
+  }
+
+  // немного надписей внутри, без серединки под текст
+  for (let i = 0; i < INSIDE_COUNT; i++) {
     let x, y;
     do {
       const t = Math.random() * Math.PI * 2;
       const p = heartPoint(t);
-      const k = Math.pow(Math.random(), 0.35); // 0.35 — плотнее к контуру
+      const k = Math.pow(Math.random(), 0.5);
       x = p.x * k;
       y = p.y * k;
-    } while (Math.hypot(x, y / 1.2) < 2.5); // вырезаем серединку под надпись
-    return { x, y };
-  }
-
-  const parts = [];
-  const colors = ["#ff2d55", "#ff5c8a", "#ff85a8", "#ffffff", "#ff1a44"];
-  for (let i = 0; i < PARTICLES_COUNT; i++) {
-    const pos = randomInside();
-    parts.push({
-      x: pos.x, y: pos.y,
-      text: PARTICLE_TEXTS[Math.floor(Math.random() * PARTICLE_TEXTS.length)],
-      size: 4 + Math.random() * 7,
-      rot: (Math.random() - 0.5) * 0.9,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      alpha: 0.55 + Math.random() * 0.45,
-      delay: Math.random() * 2.2,           // каждая надпись вспыхивает по очереди
-      tw: Math.random() * Math.PI * 2       // фаза мерцания
-    });
+    } while (Math.hypot(x, y / 1.2) < 4);
+    makeParticle(x, y, false);
   }
 
   // «удары сердца»: быстрый двойной толчок и пауза
@@ -133,16 +153,15 @@
     return 1 + 0.09 * p1 + 0.06 * p2;
   }
 
-  // появление: сердце вырастает из маленькой точки, как в начале видео
+  // плавный рост из точки
   function grow(time) {
-    const T = 3;                          // секунд на рост
-    const k = Math.min(1, time / T);
-    const eased = 1 - Math.pow(1 - k, 3); // плавное замедление
+    const k = Math.min(1, time / GROW_TIME);
+    const eased = 1 - Math.pow(1 - k, 3);
     return 0.12 + 0.88 * eased;
   }
 
   const start = performance.now();
-  let phase = "growing";                  // growing -> names -> final
+  let phase = "growing";
   let phraseIdx = 0;
 
   function showNextPhrase() {
@@ -156,7 +175,6 @@
         setTimeout(showNextPhrase, 900);
       }, 2200);
     } else {
-      // финал: надпись «моя любимая» и мигание
       setTimeout(() => {
         centerEl.classList.remove("show");
         setTimeout(() => {
@@ -167,7 +185,7 @@
       }, 2200);
     }
   }
-  setTimeout(showNextPhrase, 3200); // когда сердце доросло — начинаются фразы
+  setTimeout(showNextPhrase, GROW_TIME * 1000 + 200);
 
   function draw(now) {
     const time = (now - start) / 1000;
@@ -179,19 +197,17 @@
     ctx.scale(S * scale, S * scale);
 
     for (const p of parts) {
-      // вспышка при появлении + лёгкое мерцание
-      const born = Math.max(0, Math.min(1, (time - 0.8 - p.delay) / 0.5));
-      if (born === 0) continue;
-      const tw = 0.75 + 0.25 * Math.sin(time * 2 + p.tw);
+      const born = (time - 0.5 - p.delay) / 0.6;
+      if (born <= 0) continue;
+      const a = born >= 1 ? 1 : born;
+      const tw = 0.8 + 0.2 * Math.sin(time * 2 + p.tw);
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      ctx.globalAlpha = born * p.alpha * tw;
+      ctx.globalAlpha = a * p.alpha * tw;
       ctx.font = p.size + "px 'Segoe UI', sans-serif";
       ctx.fillStyle = p.color;
-      ctx.shadowColor = "#ff2d55";
-      ctx.shadowBlur = 6;
-      ctx.fillText(p.text, -ctx.measureText(p.text).width / 2, 0);
+      ctx.fillText(p.text, -p.w / 2, 0);
       ctx.restore();
     }
     ctx.restore();
